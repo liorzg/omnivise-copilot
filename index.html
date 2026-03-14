@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Omnivise Copilot — AI Assistant for Power Plants</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #21262d;
+      --border: #30363d;
+      --accent: #00b4d8;
+      --accent2: #0077b6;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 240px;
+      min-width: 240px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 0;
+    }
+    .logo {
+      padding: 0 20px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .logo-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: .5px;
+    }
+    .logo-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .siemens-badge {
+      display: inline-block;
+      background: #009999;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 3px;
+      margin-top: 6px;
+      letter-spacing: 1px;
+    }
+    nav { padding: 16px 0; flex: 1; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 20px;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+      transition: all .2s;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active {
+      border-left-color: var(--accent);
+      background: var(--surface2);
+      color: var(--accent);
+    }
+    .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+    .sidebar-footer {
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .status-dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      background: var(--success);
+      border-radius: 50%;
+      margin-right: 5px;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; } 50% { opacity: .4; }
+    }
+
+    /* ── Main ── */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .page-title { font-size: 16px; font-weight: 600; }
+    .page-subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .plant-info {
+      display: flex;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .plant-kv { display: flex; flex-direction: column; align-items: flex-end; }
+    .plant-kv span:first-child { color: var(--text); font-weight: 600; font-size: 13px; }
+
+    .content { flex: 1; overflow-y: auto; padding: 24px 28px; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .badge-warn { background: rgba(245,158,11,.15); color: var(--warn); }
+    .badge-danger { background: rgba(239,68,68,.15); color: var(--danger); }
+    .badge-ok { background: rgba(34,197,94,.15); color: var(--success); }
+    .badge-info { background: rgba(0,180,216,.15); color: var(--accent); }
+
+    /* ── Pages ── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── Feature 1: Chatbot ── */
+    .sensor-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .sensor-input label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+    input[type=number], input[type=text], textarea, select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 13px;
+      outline: none;
+      font-family: inherit;
+      transition: border-color .2s;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    .sensor-unit {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .sensor-reading {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      text-align: center;
+    }
+    .sensor-value { font-size: 22px; font-weight: 700; color: var(--accent); }
+    .sensor-label { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .sensor-status { font-size: 10px; margin-top: 2px; }
+
+    .chat-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      height: 340px;
+      overflow-y: auto;
+      padding: 16px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+    .msg { display: flex; gap: 10px; }
+    .msg-user { flex-direction: row-reverse; }
+    .avatar {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; flex-shrink: 0;
+    }
+    .avatar-ai { background: linear-gradient(135deg,#0077b6,#00b4d8); }
+    .avatar-user { background: var(--surface); border: 1px solid var(--border); }
+    .bubble {
+      max-width: 78%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .bubble-ai {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top-left-radius: 3px;
+    }
+    .bubble-user {
+      background: var(--accent2);
+      border-top-right-radius: 3px;
+    }
+    .bubble p + p { margin-top: 6px; }
+    .bubble ul { padding-left: 16px; margin-top: 4px; }
+    .bubble li { margin-top: 3px; }
+    .typing-indicator { display: flex; gap: 4px; align-items: center; padding: 6px 0; }
+    .typing-dot {
+      width: 7px; height: 7px;
+      background: var(--muted);
+      border-radius: 50%;
+      animation: bounce .8s infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: .15s; }
+    .typing-dot:nth-child(3) { animation-delay: .3s; }
+    @keyframes bounce {
+      0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); }
+    }
+    .chat-input-row {
+      display: flex; gap: 10px;
+    }
+    .chat-input-row input { flex: 1; }
+    .btn {
+      padding: 9px 18px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      transition: all .2s;
+    }
+    .btn-primary { background: var(--accent); color: #000; }
+    .btn-primary:hover { background: #00caf0; }
+    .btn-secondary {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .quick-questions {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .quick-q {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all .2s;
+    }
+    .quick-q:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Feature 2: Anomaly ── */
+    .chart-container {
+      position: relative;
+      height: 260px;
+      margin-bottom: 16px;
+    }
+    .anomaly-list { display: flex; flex-direction: column; gap: 10px; }
+    .anomaly-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px;
+      cursor: pointer;
+      transition: border-color .2s;
+      border-left: 3px solid transparent;
+    }
+    .anomaly-item:hover { border-color: var(--accent); }
+    .anomaly-item.danger { border-left-color: var(--danger); }
+    .anomaly-item.warn { border-left-color: var(--warn); }
+    .anomaly-item.info { border-left-color: var(--accent); }
+    .anomaly-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .anomaly-time { font-size: 11px; color: var(--muted); margin-left: auto; }
+    .anomaly-explanation {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .explanation-full {
+      display: none;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text);
+    }
+    .anomaly-item.expanded .explanation-full { display: block; }
+    .expand-hint { font-size: 11px; color: var(--accent); margin-top: 6px; }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .metric-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px;
+      text-align: center;
+    }
+    .metric-val { font-size: 26px; font-weight: 700; }
+    .metric-label { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .metric-change { font-size: 11px; margin-top: 4px; }
+    .up { color: var(--danger); } .down { color: var(--success); } .stable { color: var(--muted); }
+
+    /* ── Feature 3: Requirements ── */
+    .req-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .req-chat {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      height: 420px;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+    .req-panel { display: flex; flex-direction: column; gap: 16px; }
+    .req-surface {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      flex: 1;
+    }
+    .req-surface-title {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      margin-bottom: 12px;
+    }
+    .req-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      line-height: 1.4;
+    }
+    .req-icon { flex-shrink: 0; }
+    .req-tag {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .tag-biz { background: rgba(245,158,11,.15); color: var(--warn); }
+    .tag-tech { background: rgba(0,180,216,.15); color: var(--accent); }
+    .tag-risk { background: rgba(239,68,68,.15); color: var(--danger); }
+    .tag-kpi { background: rgba(34,197,94,.15); color: var(--success); }
+    .scenario-select {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .scenario-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all .2s;
+      font-family: inherit;
+    }
+    .scenario-btn:hover, .scenario-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(0,180,216,.08);
+    }
+    textarea { resize: vertical; min-height: 60px; }
+
+    /* ── Dashboard (Home) ── */
+    .dash-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 20px; }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+    .kpi-value { font-size: 32px; font-weight: 700; margin: 8px 0 4px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .alert-strip {
+      background: rgba(239,68,68,.08);
+      border: 1px solid rgba(239,68,68,.3);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13.5px;
+    }
+    .alert-icon { font-size: 20px; }
+    .feature-cards { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .feature-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .feature-icon { font-size: 28px; margin-bottom: 12px; }
+    .feature-name { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .feature-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-title">Omnivise Copilot</div>
+    <div class="logo-sub">AI Assistant for Power Plants</div>
+    <div class="siemens-badge">SIEMENS ENERGY</div>
+  </div>
+  <nav>
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <span class="nav-icon">⚡</span> Dashboard
+    </div>
+    <div class="nav-item" onclick="showPage('chatbot')">
+      <span class="nav-icon">🤖</span> Plant Q&amp;A Chatbot
+    </div>
+    <div class="nav-item" onclick="showPage('anomaly')">
+      <span class="nav-icon">📊</span> Anomaly Explainer
+    </div>
+    <div class="nav-item" onclick="showPage('requirements')">
+      <span class="nav-icon">🎯</span> Requirements Shaping
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <span class="status-dot"></span> Copilot Online &nbsp;·&nbsp; Plant: GT-07
+  </div>
+</aside>
+
+<!-- Main -->
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="page-title" id="topTitle">Operations Dashboard</div>
+      <div class="page-subtitle" id="topSub">Gas Turbine Unit GT-07 · Munich Plant · Live simulation</div>
+    </div>
+    <div class="plant-info">
+      <div class="plant-kv"><span>847 MW</span><span>Output</span></div>
+      <div class="plant-kv"><span style="color:var(--warn)">541°C</span><span>Exhaust Temp</span></div>
+      <div class="plant-kv"><span>98.2%</span><span>Availability</span></div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ── PAGE: Dashboard ── -->
+    <div class="page active" id="page-dashboard">
+      <div class="alert-strip">
+        <span class="alert-icon">⚠️</span>
+        <div>
+          <strong>Anomaly Detected — Turbine Stage 3</strong> &nbsp;
+          <span style="color:var(--muted)">Exhaust temperature 12% above baseline since 09:14. AI analysis available.</span>
+        </div>
+        <button class="btn btn-primary" style="margin-left:auto;white-space:nowrap" onclick="showPage('anomaly')">Investigate →</button>
+      </div>
+
+      <div class="dash-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Net Output</div>
+          <div class="kpi-value" style="color:var(--accent)">847 <span style="font-size:16px">MW</span></div>
+          <div class="kpi-sub">▲ 3% vs. yesterday</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Exhaust Temp</div>
+          <div class="kpi-value" style="color:var(--warn)">541 <span style="font-size:16px">°C</span></div>
+          <div class="kpi-sub">⚠ +12% above nominal</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Compressor Pressure</div>
+          <div class="kpi-value" style="color:var(--text)">18.4 <span style="font-size:16px">bar</span></div>
+          <div class="kpi-sub">Within normal range</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Vibration (Shaft)</div>
+          <div class="kpi-value" style="color:var(--danger)">7.8 <span style="font-size:16px">mm/s</span></div>
+          <div class="kpi-sub">▲ Elevated — monitor</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Fuel Flow</div>
+          <div class="kpi-value" style="color:var(--text)">62.1 <span style="font-size:16px">kg/s</span></div>
+          <div class="kpi-sub">Nominal</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Thermal Efficiency</div>
+          <div class="kpi-value" style="color:var(--success)">41.3 <span style="font-size:16px">%</span></div>
+          <div class="kpi-sub">▲ Above target (40%)</div>
+        </div>
+      </div>
+
+      <div class="card-title" style="margin-bottom:14px">✦ Copilot Modules</div>
+      <div class="feature-cards">
+        <div class="feature-card" onclick="showPage('chatbot')">
+          <div class="feature-icon">🤖</div>
+          <div class="feature-name">Plant Q&amp;A Chatbot</div>
+          <div class="feature-desc">Ask questions about sensor readings. The AI detects anomalies and recommends actions based on live plant data.</div>
+        </div>
+        <div class="feature-card" onclick="showPage('anomaly')">
+          <div class="feature-icon">📊</div>
+          <div class="feature-name">Anomaly Explainer</div>
+          <div class="feature-desc">Visual timeline of detected anomalies. Click any event to read a plain-language AI explanation and root-cause analysis.</div>
+        </div>
+        <div class="feature-card" onclick="showPage('requirements')">
+          <div class="feature-icon">🎯</div>
+          <div class="feature-name">Requirements Shaping</div>
+          <div class="feature-desc">Describe a vague business problem. The AI digs deeper to surface the real requirement — just like a product owner would.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: Chatbot ── -->
+    <div class="page" id="page-chatbot">
+      <div class="card">
+        <div class="card-title">⚙ Current Sensor Readings</div>
+        <div class="sensor-grid">
+          <div class="sensor-input">
+            <label>Exhaust Temperature (°C)</label>
+            <input type="number" id="s-temp" value="541" min="400" max="700" />
+            <div class="sensor-unit">Nominal: 480 °C &nbsp;|&nbsp; Max: 580 °C</div>
+          </div>
+          <div class="sensor-input">
+            <label>Compressor Pressure (bar)</label>
+            <input type="number" id="s-pressure" value="18.4" step="0.1" min="10" max="30" />
+            <div class="sensor-unit">Nominal: 18–20 bar</div>
+          </div>
+          <div class="sensor-input">
+            <label>Net Output (MW)</label>
+            <input type="number" id="s-output" value="847" min="0" max="1200" />
+            <div class="sensor-unit">Rated: 900 MW</div>
+          </div>
+          <div class="sensor-input">
+            <label>Vibration (mm/s)</label>
+            <input type="number" id="s-vibration" value="7.8" step="0.1" min="0" max="20" />
+            <div class="sensor-unit">Limit: 7.1 mm/s</div>
+          </div>
+          <div class="sensor-input">
+            <label>Fuel Flow (kg/s)</label>
+            <input type="number" id="s-fuel" value="62.1" step="0.1" min="0" max="100" />
+            <div class="sensor-unit">Nominal: 60–65 kg/s</div>
+          </div>
+          <div class="sensor-input">
+            <label>Ambient Temp (°C)</label>
+            <input type="number" id="s-ambient" value="32" min="-10" max="55" />
+            <div class="sensor-unit">ISO reference: 15 °C</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🤖 Copilot Chat</div>
+        <div class="quick-questions">
+          <span class="quick-q" onclick="askQuick('What is the current plant status?')">Plant status?</span>
+          <span class="quick-q" onclick="askQuick('Analyze the exhaust temperature reading.')">Analyze exhaust temp</span>
+          <span class="quick-q" onclick="askQuick('Should I reduce load?')">Should I reduce load?</span>
+          <span class="quick-q" onclick="askQuick('What is causing the vibration?')">Vibration cause?</span>
+          <span class="quick-q" onclick="askQuick('When should I schedule maintenance?')">Maintenance timing?</span>
+          <span class="quick-q" onclick="askQuick('Is this safe to continue running?')">Safe to continue?</span>
+        </div>
+        <div class="chat-box" id="chat-box">
+          <div class="msg">
+            <div class="avatar avatar-ai">🤖</div>
+            <div class="bubble bubble-ai">
+              <p>Hello, I'm your <strong>Omnivise Copilot</strong>. I'm monitoring GT-07 in real time.</p>
+              <p>⚠️ I've detected two active alerts: <strong>elevated exhaust temperature</strong> (+12% above nominal) and <strong>shaft vibration</strong> exceeding the 7.1 mm/s threshold. Ask me anything about the plant.</p>
+            </div>
+          </div>
+        </div>
+        <div class="chat-input-row">
+          <input type="text" id="chat-input" placeholder="Ask about plant status, sensor readings, anomalies…" onkeydown="if(event.key==='Enter') sendChat()" />
+          <button class="btn btn-primary" onclick="sendChat()">Send</button>
+          <button class="btn btn-secondary" onclick="clearChat()">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: Anomaly ── -->
+    <div class="page" id="page-anomaly">
+      <div class="metrics-row">
+        <div class="metric-card">
+          <div class="metric-val" style="color:var(--danger)">3</div>
+          <div class="metric-label">Active Anomalies</div>
+          <div class="metric-change up">▲ 2 new today</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" style="color:var(--warn)">541°C</div>
+          <div class="metric-label">Exhaust Temp</div>
+          <div class="metric-change up">▲ +12% baseline</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" style="color:var(--text)">18.4 bar</div>
+          <div class="metric-label">Inlet Pressure</div>
+          <div class="metric-change stable">● Normal</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" style="color:var(--danger)">7.8</div>
+          <div class="metric-label">Vibration (mm/s)</div>
+          <div class="metric-change up">▲ Above 7.1 limit</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📈 24-Hour Sensor Timeline <span class="badge badge-warn">3 anomalies detected</span></div>
+        <div class="chart-container">
+          <canvas id="anomalyChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🧠 AI Anomaly Explanations — click any event to expand</div>
+        <div class="anomaly-list" id="anomaly-list">
+
+          <div class="anomaly-item danger" onclick="toggleAnomaly(this)">
+            <div class="anomaly-header">
+              <span>🔴</span>
+              <strong>Exhaust Temperature Spike — Stage 3 Turbine</strong>
+              <span class="badge badge-danger">Critical</span>
+              <span class="anomaly-time">09:14 today</span>
+            </div>
+            <div class="anomaly-explanation">
+              Exhaust temp rose from 481°C → 541°C over 18 minutes. Currently 12.5% above nominal baseline.
+            </div>
+            <div class="explanation-full">
+              <strong>🧠 What is happening:</strong><br/>
+              A sustained 12.5% temperature rise in Stage 3 exhaust is consistent with two primary causes: (1) partial fouling of turbine blades reducing aerodynamic efficiency, or (2) a fuel-to-air ratio deviation causing richer combustion than designed.<br/><br/>
+              <strong>📋 Why it matters:</strong><br/>
+              Sustained over-temperature accelerates thermal fatigue in hot section components — blade coatings, combustor liners, and transition pieces. Each hour at this level can reduce remaining life by an estimated 3–5 equivalent operating hours.<br/><br/>
+              <strong>✅ Recommended actions:</strong>
+              <ul>
+                <li>Cross-check fuel flow sensor accuracy — compare with secondary measurement.</li>
+                <li>Review compressor inlet guide vane (IGV) position for drift.</li>
+                <li>If temp exceeds 555°C, initiate controlled load reduction to 80%.</li>
+                <li>Schedule borescope inspection within 72 hours.</li>
+              </ul>
+            </div>
+            <div class="expand-hint">▶ Click to read full AI analysis</div>
+          </div>
+
+          <div class="anomaly-item danger" onclick="toggleAnomaly(this)">
+            <div class="anomaly-header">
+              <span>🔴</span>
+              <strong>Shaft Vibration Above Trip Threshold</strong>
+              <span class="badge badge-danger">Critical</span>
+              <span class="anomaly-time">10:02 today</span>
+            </div>
+            <div class="anomaly-explanation">
+              Shaft vibration at 7.8 mm/s, exceeding the 7.1 mm/s operational limit. Onset was gradual over 3 hours.
+            </div>
+            <div class="explanation-full">
+              <strong>🧠 What is happening:</strong><br/>
+              Gradual vibration onset over 3 hours points away from sudden mechanical failure and toward a developing imbalance condition. Most likely candidates are rotor deposit build-up (causing mass imbalance) or early-stage bearing degradation.<br/><br/>
+              <strong>📋 Why it matters:</strong><br/>
+              The operational limit of 7.1 mm/s is set to protect bearings and blade clearances. Above 8.5 mm/s, automatic trip protection engages. At current trajectory (+0.2 mm/s/hr), trip conditions may be reached within 3–4 hours without intervention.<br/><br/>
+              <strong>✅ Recommended actions:</strong>
+              <ul>
+                <li>Monitor trend every 15 minutes. If rate of increase ≥ 0.3 mm/s per 30 min, prepare for controlled shutdown.</li>
+                <li>Check bearing temperature sensors for correlated heat rise.</li>
+                <li>Review recent water-wash schedule — compressor deposit imbalance is a common cause.</li>
+                <li>Notify maintenance team to have balancing weights ready for outage.</li>
+              </ul>
+            </div>
+            <div class="expand-hint">▶ Click to read full AI analysis</div>
+          </div>
+
+          <div class="anomaly-item warn" onclick="toggleAnomaly(this)">
+            <div class="anomaly-header">
+              <span>🟡</span>
+              <strong>Output Derate — High Ambient Temperature Effect</strong>
+              <span class="badge badge-warn">Advisory</span>
+              <span class="anomaly-time">07:30 today</span>
+            </div>
+            <div class="anomaly-explanation">
+              Net output 6% below rated capacity. Ambient temperature at 32°C reduces air density at compressor inlet.
+            </div>
+            <div class="explanation-full">
+              <strong>🧠 What is happening:</strong><br/>
+              Gas turbines are density machines — they consume mass flow, not volume flow. At 32°C ambient versus the ISO reference of 15°C, inlet air density is approximately 5.8% lower. This directly reduces the mass flow of air entering the compressor, reducing combustion energy and net power output.<br/><br/>
+              <strong>📋 Why it matters:</strong><br/>
+              This is expected physics behaviour, not a fault. However, if the grid requires full rated output, mitigation options exist. This also means the thermal stress anomalies (temp + vibration) are occurring at partial load — which makes them more significant, not less.<br/><br/>
+              <strong>✅ Recommended actions:</strong>
+              <ul>
+                <li>This derate is expected for ambient conditions — no action required on this item alone.</li>
+                <li>Consider inlet air cooling (fogging or chilling) if rated output is contractually required.</li>
+                <li>Note: the concurrent thermal and vibration anomalies suggest compounding effects — assess holistically.</li>
+              </ul>
+            </div>
+            <div class="expand-hint">▶ Click to read full AI analysis</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: Requirements ── -->
+    <div class="page" id="page-requirements">
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title">🎯 Requirements Shaping Simulator</div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
+          Describe a vague business problem. The Copilot will ask probing questions — just like a product owner or business analyst — to surface the <em>real</em> requirement behind the request.
+        </p>
+        <div class="scenario-select">
+          <span style="font-size:12px;color:var(--muted);align-self:center;margin-right:4px">Try a scenario:</span>
+          <button class="scenario-btn active" onclick="loadScenario(0,this)">Unplanned downtime</button>
+          <button class="scenario-btn" onclick="loadScenario(1,this)">Maintenance cost</button>
+          <button class="scenario-btn" onclick="loadScenario(2,this)">Data overload</button>
+          <button class="scenario-btn" onclick="loadScenario(3,this)">Safety compliance</button>
+        </div>
+      </div>
+
+      <div class="req-layout">
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="req-chat" id="req-chat"></div>
+          <div class="chat-input-row">
+            <textarea id="req-input" rows="2" placeholder="Describe your problem or answer the question above…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendReq()}"></textarea>
+            <button class="btn btn-primary" onclick="sendReq()">Send</button>
+          </div>
+        </div>
+
+        <div class="req-panel">
+          <div class="req-surface" id="req-surface">
+            <div class="req-surface-title">📌 Surfaced Requirements</div>
+            <div style="font-size:12px;color:var(--muted);font-style:italic">Requirements will appear here as the conversation progresses…</div>
+          </div>
+          <div class="req-surface" style="background:rgba(0,180,216,.05);border-color:rgba(0,180,216,.2)">
+            <div class="req-surface-title">💡 How This Works</div>
+            <p style="font-size:12px;color:var(--muted);line-height:1.6">
+              The Copilot uses a structured elicitation technique: it listens for surface-level requests and probes for the underlying goal, stakeholder impact, measurable outcome, and constraints — the four pillars of a well-shaped requirement.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── Navigation ──
+const pageTitles = {
+  dashboard: ['Operations Dashboard', 'Gas Turbine Unit GT-07 · Munich Plant · Live simulation'],
+  chatbot:   ['Plant Q&A Chatbot', 'Ask questions about live sensor data — AI-powered analysis'],
+  anomaly:   ['Anomaly Detection Explainer', 'AI explains what is happening and why, in plain language'],
+  requirements: ['Requirements Shaping Simulator', 'Surface the real requirement behind every business request'],
+};
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  const nav = [...document.querySelectorAll('.nav-item')].find(n => n.getAttribute('onclick').includes(id));
+  if (nav) nav.classList.add('active');
+  const [t, s] = pageTitles[id];
+  document.getElementById('topTitle').textContent = t;
+  document.getElementById('topSub').textContent = s;
+}
+
+// ── Anomaly Chart ──
+function initChart() {
+  const ctx = document.getElementById('anomalyChart').getContext('2d');
+  const hours = Array.from({length: 25}, (_, i) => `${String(i).padStart(2,'0')}:00`);
+
+  // Temperature data with anomaly spike
+  const tempData = [
+    482,481,480,480,479,481,480,478,480,479,
+    481,482,483,487,492,503,515,528,535,541,
+    540,542,541,540,541
+  ];
+  // Vibration data
+  const vibData = [
+    4.2,4.1,4.3,4.2,4.1,4.0,4.2,4.3,4.5,4.6,
+    4.8,5.1,5.4,5.8,6.1,6.4,6.7,7.0,7.3,7.6,
+    7.7,7.8,7.8,7.7,7.8
+  ];
+  const anomalyPoints = [
+    {x: '07:00', y: 479},
+    {x: '09:00', y: 515},
+    {x: '10:00', y: 541},
+  ];
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: hours,
+      datasets: [
+        {
+          label: 'Exhaust Temp (°C)',
+          data: tempData,
+          borderColor: '#f59e0b',
+          backgroundColor: 'rgba(245,158,11,0.08)',
+          tension: 0.4,
+          pointRadius: tempData.map((v,i) => i >= 14 ? 4 : 2),
+          pointBackgroundColor: tempData.map((v,i) => v > 530 ? '#ef4444' : v > 500 ? '#f59e0b' : '#f59e0b'),
+          fill: true,
+          yAxisID: 'y',
+        },
+        {
+          label: 'Vibration (mm/s)',
+          data: vibData,
+          borderColor: '#ef4444',
+          backgroundColor: 'rgba(239,68,68,0.05)',
+          tension: 0.4,
+          pointRadius: vibData.map(v => v > 7.1 ? 5 : 2),
+          pointBackgroundColor: vibData.map(v => v > 7.1 ? '#ef4444' : '#ef4444'),
+          fill: true,
+          yAxisID: 'y1',
+          borderDash: [4,3],
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#8b949e', font: { size: 12 } } },
+        tooltip: {
+          backgroundColor: '#161b22',
+          borderColor: '#30363d',
+          borderWidth: 1,
+          titleColor: '#e6edf3',
+          bodyColor: '#8b949e',
+        },
+        annotation: {}
+      },
+      scales: {
+        x: {
+          ticks: { color: '#8b949e', maxTicksLimit: 12, font: { size: 11 } },
+          grid: { color: 'rgba(48,54,61,0.5)' }
+        },
+        y: {
+          type: 'linear', position: 'left',
+          ticks: { color: '#f59e0b', font: { size: 11 } },
+          grid: { color: 'rgba(48,54,61,0.5)' },
+          title: { display: true, text: 'Temp (°C)', color: '#f59e0b', font: { size: 11 } },
+          min: 450, max: 590
+        },
+        y1: {
+          type: 'linear', position: 'right',
+          ticks: { color: '#ef4444', font: { size: 11 } },
+          grid: { display: false },
+          title: { display: true, text: 'Vibration (mm/s)', color: '#ef4444', font: { size: 11 } },
+          min: 3, max: 10
+        }
+      }
+    }
+  });
+}
+initChart();
+
+function toggleAnomaly(el) {
+  const isOpen = el.classList.contains('expanded');
+  document.querySelectorAll('.anomaly-item').forEach(a => {
+    a.classList.remove('expanded');
+    a.querySelector('.expand-hint').textContent = '▶ Click to read full AI analysis';
+  });
+  if (!isOpen) {
+    el.classList.add('expanded');
+    el.querySelector('.expand-hint').textContent = '▼ Collapse';
+  }
+}
+
+// ── Chatbot Logic ──
+function getSensorState() {
+  const temp = parseFloat(document.getElementById('s-temp').value) || 541;
+  const pres = parseFloat(document.getElementById('s-pressure').value) || 18.4;
+  const out  = parseFloat(document.getElementById('s-output').value) || 847;
+  const vib  = parseFloat(document.getElementById('s-vibration').value) || 7.8;
+  const fuel = parseFloat(document.getElementById('s-fuel').value) || 62.1;
+  const amb  = parseFloat(document.getElementById('s-ambient').value) || 32;
+  return { temp, pres, out, vib, fuel, amb };
+}
+
+function generateResponse(q, s) {
+  q = q.toLowerCase();
+  const { temp, pres, out, vib, fuel, amb } = s;
+
+  const tempStatus = temp > 555 ? 'CRITICAL' : temp > 510 ? 'elevated' : 'normal';
+  const vibStatus  = vib  > 8.0 ? 'CRITICAL' : vib  > 7.1 ? 'above limit' : 'normal';
+  const outPct     = Math.round(out / 9);
+
+  // Status / overview
+  if (q.includes('status') || q.includes('overview') || q.includes('how is')) {
+    const alerts = [];
+    if (tempStatus !== 'normal') alerts.push(`exhaust temperature at ${temp}°C (${tempStatus})`);
+    if (vibStatus  !== 'normal') alerts.push(`shaft vibration at ${vib} mm/s (${vibStatus})`);
+    if (out < 800) alerts.push(`output below 800 MW (${out} MW)`);
+    if (alerts.length === 0)
+      return `✅ GT-07 is operating normally across all monitored parameters.\n\nOutput: ${out} MW (${outPct}% rated), Exhaust Temp: ${temp}°C, Pressure: ${pres} bar, Vibration: ${vib} mm/s — all within limits.`;
+    return `⚠️ GT-07 has ${alerts.length} active alert${alerts.length>1?'s':''}:\n• ${alerts.join('\n• ')}\n\nRemaining parameters (pressure: ${pres} bar, fuel: ${fuel} kg/s) are within normal range. I recommend investigating the flagged items before the next operating cycle.`;
+  }
+
+  // Temperature
+  if (q.includes('temp') || q.includes('exhaust') || q.includes('hot') || q.includes('heat')) {
+    if (temp > 555)
+      return `🔴 CRITICAL: Exhaust temperature at ${temp}°C significantly exceeds the 555°C alert threshold.\n\nImmediate actions required:\n• Reduce load to 70% immediately\n• Inspect fuel control valve for runaway\n• Verify compressor inlet conditions\n• Alert maintenance team\n\nAt this temperature, hot section component life is degrading rapidly. Do not continue at full load.`;
+    if (temp > 510)
+      return `⚠️ Exhaust temperature is ${temp}°C, which is ${Math.round((temp-481)/481*100)}% above the nominal baseline of 481°C.\n\nLikely causes:\n• Turbine blade fouling (reduced aerodynamic efficiency)\n• Fuel-air ratio drift toward rich combustion\n• Compressor inlet guide vane (IGV) miscalibration\n\nRecommended: Cross-check fuel sensor readings, review IGV position, and schedule borescope inspection. If temp rises above 555°C, reduce load.`;
+    return `✅ Exhaust temperature is ${temp}°C — within normal operating range (nominal: 480°C, limit: 580°C).\n\nNo action required. Continue monitoring.`;
+  }
+
+  // Vibration
+  if (q.includes('vibr') || q.includes('shake') || q.includes('vib')) {
+    if (vib > 8.0)
+      return `🔴 CRITICAL: Shaft vibration at ${vib} mm/s is dangerously above the 7.1 mm/s limit and approaching the automatic trip threshold of 8.5 mm/s.\n\nRecommend initiating a controlled shutdown immediately to avoid an uncontrolled trip, which risks bearing damage and extended outage.`;
+    if (vib > 7.1)
+      return `⚠️ Shaft vibration is ${vib} mm/s, exceeding the 7.1 mm/s operational limit.\n\nGradual onset over 3 hours suggests developing rotor imbalance, possibly due to:\n• Compressor deposit build-up (mass imbalance)\n• Early bearing degradation\n\nMonitor every 15 minutes. If trend continues at current rate, trip conditions may be reached in ~3 hours. Review water-wash schedule and bearing temperatures.`;
+    return `✅ Shaft vibration is ${vib} mm/s — below the 7.1 mm/s operational limit.\n\nNo action required. Standard monitoring continues.`;
+  }
+
+  // Load reduction
+  if (q.includes('reduce load') || q.includes('derate') || q.includes('cut back')) {
+    const should = (temp > 530 || vib > 7.5);
+    if (should)
+      return `Yes — based on current conditions, I recommend reducing load to 75–80% rated output.\n\nRationale:\n• Exhaust temp at ${temp}°C: load reduction will lower combustion temperature by ~2°C per % load reduction\n• Vibration at ${vib} mm/s: lower rotational stress may slow imbalance progression\n\nExpected outcome: temp reduction of ~15–20°C, vibration stabilisation within 30 minutes. Reassess after 45 minutes at reduced load.`;
+    return `Not necessary at this time. Current readings (temp: ${temp}°C, vibration: ${vib} mm/s) do not warrant a load reduction.\n\nOutput at ${out} MW (${outPct}% rated) is within acceptable operating range.`;
+  }
+
+  // Maintenance
+  if (q.includes('mainten') || q.includes('inspect') || q.includes('service') || q.includes('schedule')) {
+    return `📋 Recommended maintenance actions based on current data:\n\n• **Borescope inspection (72 hrs):** Elevated exhaust temp suggests potential blade fouling or combustor wear.\n• **Bearing check (48 hrs):** Vibration above limit warrants bearing measurement and grease analysis.\n• **Compressor water wash:** Schedule at next available opportunity — compressor deposits are a likely contributor to vibration.\n• **Fuel valve calibration:** Cross-check during next planned outage.\n\nBased on current anomaly trajectory, I estimate a planned outage window within 5–7 days is advisable to avoid an unplanned trip.`;
+  }
+
+  // Pressure
+  if (q.includes('pressure') || q.includes('compressor')) {
+    const presOk = pres >= 18 && pres <= 20;
+    if (!presOk)
+      return `⚠️ Compressor pressure at ${pres} bar is outside the normal 18–20 bar range.\n\nThis could indicate compressor fouling or inlet flow restrictions. Cross-check inlet filter differential pressure and IGV position.`;
+    return `✅ Compressor discharge pressure is ${pres} bar — within the normal 18–20 bar operating band.\n\nNo compressor issues indicated by this sensor.`;
+  }
+
+  // Safety
+  if (q.includes('safe') || q.includes('danger') || q.includes('risk') || q.includes('continue')) {
+    if (temp > 540 && vib > 7.5)
+      return `⚠️ Caution — current conditions have two concurrent anomalies:\n\n1. Exhaust temperature ${temp}°C (${Math.round((temp-481)/481*100)}% above nominal)\n2. Vibration ${vib} mm/s (above ${7.1} mm/s limit)\n\nContinued operation is possible but not without risk. I recommend reducing load by 15–20% and increasing monitoring frequency to 5-minute intervals. Prepare maintenance team for possible planned shutdown within 4–6 hours.`;
+    return `Operation can continue with enhanced monitoring. Current conditions show ${tempStatus === 'normal' ? 'normal temperature' : 'elevated temperature'} and ${vibStatus === 'normal' ? 'normal vibration' : 'elevated vibration'}.\n\nSet monitoring interval to 15 minutes and review again in 2 hours.`;
+  }
+
+  // Fuel
+  if (q.includes('fuel') || q.includes('flow')) {
+    return `Fuel flow is ${fuel} kg/s — within the nominal 60–65 kg/s range.\n\nAt this flow rate and ${out} MW output, specific fuel consumption is approximately ${(fuel/out*1000).toFixed(1)} g/kWh. Thermal efficiency is estimated at ${(41.3 + (65-fuel)*0.05).toFixed(1)}%.`;
+  }
+
+  // Efficiency
+  if (q.includes('effici') || q.includes('performance') || q.includes('optimal')) {
+    return `Current thermal efficiency is approximately 41.3% — above the 40% design target.\n\nFactors affecting performance:\n• Ambient temperature ${amb}°C vs ISO 15°C → ~${(amb-15)*0.1}.${Math.abs(amb-15) > 0 ? Math.round(Math.abs(((amb-15)*0.1 % 1)*10)) : 0}% output derate\n• Exhaust temp deviation reduces cycle efficiency\n\nFor optimal performance: maintain exhaust temp ≤ 490°C and vibration ≤ 6.0 mm/s.`;
+  }
+
+  // Catch-all
+  return `I've reviewed the current GT-07 data:\n• Exhaust: ${temp}°C (${tempStatus})\n• Pressure: ${pres} bar\n• Output: ${out} MW\n• Vibration: ${vib} mm/s (${vibStatus})\n• Fuel: ${fuel} kg/s\n• Ambient: ${amb}°C\n\nI can analyse temperature, vibration, pressure, load reduction decisions, maintenance scheduling, fuel efficiency, and operational safety. What specifically would you like me to focus on?`;
+}
+
+function appendMsg(role, text) {
+  const box = document.getElementById('chat-box');
+  const msg = document.createElement('div');
+  msg.className = 'msg' + (role === 'user' ? ' msg-user' : '');
+  const avatar = role === 'user' ? '<div class="avatar avatar-user">👤</div>' : '<div class="avatar avatar-ai">🤖</div>';
+  const content = text.replace(/\n/g, '<br/>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/• /g, '&bull; ');
+  const bubble = `<div class="bubble bubble-${role}">${content}</div>`;
+  msg.innerHTML = role === 'user' ? bubble + avatar : avatar + bubble;
+  box.appendChild(msg);
+  box.scrollTop = box.scrollHeight;
+}
+
+function showTyping() {
+  const box = document.getElementById('chat-box');
+  const el = document.createElement('div');
+  el.className = 'msg'; el.id = 'typing';
+  el.innerHTML = '<div class="avatar avatar-ai">🤖</div><div class="bubble bubble-ai"><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div>';
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+}
+
+function sendChat() {
+  const inp = document.getElementById('chat-input');
+  const q = inp.value.trim();
+  if (!q) return;
+  inp.value = '';
+  appendMsg('user', q);
+  showTyping();
+  const s = getSensorState();
+  setTimeout(() => {
+    document.getElementById('typing')?.remove();
+    appendMsg('ai', generateResponse(q, s));
+  }, 900 + Math.random() * 600);
+}
+
+function askQuick(q) {
+  document.getElementById('chat-input').value = q;
+  sendChat();
+}
+
+function clearChat() {
+  const box = document.getElementById('chat-box');
+  box.innerHTML = '<div class="msg"><div class="avatar avatar-ai">🤖</div><div class="bubble bubble-ai"><p>Chat cleared. I\'m still monitoring GT-07. Ask me anything.</p></div></div>';
+}
+
+// ── Requirements Shaping ──
+const scenarios = [
+  {
+    problem: "We have too much unplanned downtime.",
+    flow: [
+      { ai: "That's a significant operational concern. To help shape this properly — can you give me a sense of **how much downtime** we're talking? For example, hours per month or number of unplanned trips in the last quarter?" },
+      { user_hint: "e.g. About 3 trips last month, each taking 6–8 hours to restore.", ai: "Understood — roughly 18–24 hours of unplanned downtime last month. Now, **who is most impacted** by this? Is it primarily an operations cost issue, a grid reliability commitment, or is there a contractual penalty involved?" },
+      { user_hint: "e.g. We have SLA penalties with the grid operator if we miss availability targets.", ai: "That's a critical detail — this is a **revenue and contractual risk problem**, not just an operations inconvenience.\n\nOne more question: do you currently know **why** the trips are happening? Is it a specific system — say, the hot section, instrumentation, or controls — or are the root causes unknown?" },
+      { user_hint: "e.g. We don't really know — each trip seems different.", ai: "That's the real requirement surfacing now.\n\n📌 **The requirement behind the request is:** A root-cause analytics capability that correlates sensor and event data across trips to identify common failure patterns — before they cause the next trip.\n\nThe stated need was 'less downtime.' The actual need is **diagnostic visibility**: knowing which subsystems are precursors to failure, so preventive action can be scheduled during planned outages instead of after a trip.\n\nShall I formalise this as a structured requirement?" }
+    ]
+  },
+  {
+    problem: "Our maintenance costs are too high.",
+    flow: [
+      { ai: "Maintenance cost is a broad area — let me help narrow it down. Are you referring to **planned maintenance costs** (scheduled overhauls, inspections), **unplanned repair costs**, or **spare parts inventory costs**?" },
+      { user_hint: "e.g. Mostly unplanned repairs — we keep replacing parts that weren't due yet.", ai: "So the issue isn't the maintenance schedule itself — it's that you're replacing parts **earlier than expected**. Can you tell me more about which components are failing prematurely? And is this across multiple units or concentrated on specific equipment?" },
+      { user_hint: "e.g. Hot section parts mainly — combustor liners and blades. Mostly on two of our five turbines.", ai: "Two units with disproportionate hot-section wear is a strong pattern signal.\n\nLast question: do you have any hypothesis about **why those two units** are different? Same fuel, similar load profiles, or are they operating conditions different — ambient temperature, more cycling, different fuel quality?" },
+      { user_hint: "e.g. Those two run more peaking cycles — they start and stop more often.", ai: "There it is.\n\n📌 **The requirement behind the request is:** A duty-cycle–aware asset health model that adjusts component life estimates based on actual start/stop cycles and thermal transients — not just calendar time or operating hours.\n\nThe stated need was 'lower maintenance costs.' The actual need is **smarter remaining useful life (RUL) calculation** that reflects peaking operation, so parts are replaced based on actual condition and realistic life consumption — not over-replaced on a fixed schedule.\n\nShall I formalise this requirement with acceptance criteria?" }
+    ]
+  },
+  {
+    problem: "We're drowning in sensor data and don't know what to look at.",
+    flow: [
+      { ai: "That's a very common challenge in modern plant operations. Help me understand the scale: roughly **how many data points** are you collecting, and at what frequency? And more importantly — what are operators currently doing when they see an alert they don't understand?" },
+      { user_hint: "e.g. Thousands of sensors, 1-second intervals. Operators usually just acknowledge alerts and call engineering.", ai: "So alert fatigue is causing alerts to be acknowledged without resolution — and engineering becomes the bottleneck for interpretation. That's a significant safety and efficiency risk.\n\nDo operators have any guidance on **which alerts actually matter**? Or does every alert appear with the same priority regardless of operational impact?" },
+      { user_hint: "e.g. Everything comes in at the same priority. It's impossible to tell what's urgent.", ai: "Uniform priority means operators have no intelligent triage — they must treat every alarm as equal, which leads to either over-reaction or under-reaction.\n\n📌 **The requirement behind the request is:** An intelligent alarm prioritisation and contextualisation layer that ranks alerts by operational impact, correlates related alarms into single actionable events, and presents operators with a recommended action — not just a raw sensor reading.\n\nThe stated need was 'make sense of data.' The actual need is **decision support at the point of attention**: show operators what matters, why it matters, and what to do about it.\n\nWant me to break this into functional and non-functional requirements?" }
+    ]
+  },
+  {
+    problem: "We need to improve our safety compliance.",
+    flow: [
+      { ai: "Safety compliance covers a wide area in power generation. To shape this correctly — is this driven by a **recent incident or near-miss**, a regulatory audit finding, or a proactive initiative before a scheduled inspection?" },
+      { user_hint: "e.g. We had an external audit last month and they flagged gaps in our procedure adherence records.", ai: "Audit gaps in procedure adherence — that's a documentation and traceability issue as much as a safety one. Can you tell me: are operators **not following procedures**, or are they following them but **not recording** that they did?" },
+      { user_hint: "e.g. Mostly the second — they do the checks but don't always log them in time or in the right place.", ai: "That's an important distinction. The safety behaviour exists — the problem is **capturing evidence of it** reliably. Is the current logging process paper-based, a legacy system, or a digital system that operators find cumbersome?" },
+      { user_hint: "e.g. It's a mix — some paper, some a system from 2010 that no one likes.", ai: "Clear picture now.\n\n📌 **The requirement behind the request is:** A streamlined, mobile-accessible procedure adherence and digital logbook system that captures compliance evidence at the point of work — reducing logging friction so that documentation happens naturally as part of the task, not as a separate administrative burden.\n\nThe stated need was 'improve safety compliance.' The actual need is **frictionless evidence capture**: making it easier to record compliance than to skip recording it — so audit trails are complete without adding operator workload.\n\nShall I add measurable acceptance criteria to this requirement?" }
+    ]
+  }
+];
+
+let reqState = { scenario: 0, step: 0 };
+
+function appendReqMsg(role, text) {
+  const box = document.getElementById('req-chat');
+  const el = document.createElement('div');
+  el.className = 'msg' + (role === 'user' ? ' msg-user' : '');
+  const avatar = role === 'user' ? '<div class="avatar avatar-user">👤</div>' : '<div class="avatar avatar-ai">🤖</div>';
+  const content = text.replace(/\n/g, '<br/>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/• /g, '&bull; ').replace(/📌/g, '📌');
+  el.innerHTML = role === 'user' ? `<div class="bubble bubble-user">${content}</div>${avatar}` : `${avatar}<div class="bubble bubble-ai">${content}</div>`;
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+}
+
+function loadScenario(idx, btn) {
+  document.querySelectorAll('.scenario-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  reqState = { scenario: idx, step: 0 };
+  const box = document.getElementById('req-chat');
+  box.innerHTML = '';
+  document.getElementById('req-surface').innerHTML = '<div class="req-surface-title">📌 Surfaced Requirements</div><div style="font-size:12px;color:var(--muted);font-style:italic">Requirements will appear here as the conversation progresses…</div>';
+
+  const sc = scenarios[idx];
+  appendReqMsg('user', sc.problem);
+  setTimeout(() => {
+    appendReqMsg('ai', sc.flow[0].ai);
+    updateHint(idx, 0);
+  }, 700);
+}
+
+function updateHint(scenIdx, step) {
+  const sc = scenarios[scenIdx];
+  const f = sc.flow[step];
+  const inp = document.getElementById('req-input');
+  inp.placeholder = f.user_hint || 'Type your response or describe your situation…';
+}
+
+function sendReq() {
+  const inp = document.getElementById('req-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+
+  appendReqMsg('user', text);
+  const sc = scenarios[reqState.scenario];
+  const nextStep = reqState.step + 1;
+
+  if (nextStep < sc.flow.length) {
+    reqState.step = nextStep;
+    setTimeout(() => {
+      const f = sc.flow[nextStep];
+      appendReqMsg('ai', f.ai);
+      updateHint(reqState.scenario, nextStep);
+      // Surface requirements when we hit the final AI response
+      if (!sc.flow[nextStep + 1]) {
+        setTimeout(() => surfaceRequirements(reqState.scenario), 400);
+      }
+    }, 900 + Math.random() * 400);
+  } else {
+    setTimeout(() => {
+      appendReqMsg('ai', "We've fully shaped this requirement. Feel free to start a new scenario or ask follow-up questions to refine the acceptance criteria.");
+    }, 700);
+  }
+}
+
+function surfaceRequirements(scenIdx) {
+  const reqs = [
+    [
+      { icon: '🎯', tag: 'biz', label: 'tag-biz', text: 'Reduce unplanned downtime by identifying common precursor patterns across trip events' },
+      { icon: '🔍', tag: 'tech', label: 'tag-tech', text: 'Correlate sensor and event data across multiple trips automatically' },
+      { icon: '⚠️', tag: 'risk', label: 'tag-risk', text: 'Avoid SLA penalty breaches with grid operator — revenue risk >€2M/year' },
+      { icon: '📊', tag: 'kpi', label: 'tag-kpi', text: 'KPI: Unplanned trips ≤1 per quarter; average restore time ≤3 hours' },
+    ],
+    [
+      { icon: '🎯', tag: 'biz', label: 'tag-biz', text: 'Reduce hot-section replacement costs by right-sizing maintenance to actual component condition' },
+      { icon: '🔍', tag: 'tech', label: 'tag-tech', text: 'Duty-cycle–aware RUL model accounting for thermal cycling and start/stop frequency' },
+      { icon: '💰', tag: 'kpi', label: 'tag-kpi', text: 'KPI: 20% reduction in unplanned part replacement on peaking units within 12 months' },
+      { icon: '⚠️', tag: 'risk', label: 'tag-risk', text: 'Risk: Over-replacing parts masks the real problem and misallocates OPEX budget' },
+    ],
+    [
+      { icon: '🎯', tag: 'biz', label: 'tag-biz', text: 'Give operators actionable, prioritised intelligence — not raw sensor floods' },
+      { icon: '🔍', tag: 'tech', label: 'tag-tech', text: 'Alarm correlation engine + contextual recommendation at point of alert' },
+      { icon: '📊', tag: 'kpi', label: 'tag-kpi', text: 'KPI: Reduce acknowledged-without-action alarms by 60%; operator response time <2 min' },
+      { icon: '⚠️', tag: 'risk', label: 'tag-risk', text: 'Risk: Alert fatigue causes real warnings to be ignored — safety and availability risk' },
+    ],
+    [
+      { icon: '🎯', tag: 'biz', label: 'tag-biz', text: 'Achieve full procedure adherence audit trail without increasing operator workload' },
+      { icon: '🔍', tag: 'tech', label: 'tag-tech', text: 'Mobile-accessible digital logbook integrated into task workflow — capture at point of work' },
+      { icon: '📊', tag: 'kpi', label: 'tag-kpi', text: 'KPI: 100% procedure steps digitally logged; zero audit findings on missing records in 6 months' },
+      { icon: '⚠️', tag: 'risk', label: 'tag-risk', text: 'Risk: Continued paper/legacy mix creates gaps that could trigger regulatory enforcement' },
+    ]
+  ];
+
+  const items = reqs[scenIdx];
+  const tagNames = { biz: 'Business Goal', tech: 'Technical Need', risk: 'Risk', kpi: 'KPI' };
+  const tagClasses = { biz: 'tag-biz', tech: 'tag-tech', risk: 'tag-risk', kpi: 'tag-kpi' };
+
+  const html = `<div class="req-surface-title">📌 Surfaced Requirements</div>` +
+    items.map(r => `<div class="req-item"><span class="req-icon">${r.icon}</span><span>${r.text}</span><span class="req-tag ${tagClasses[r.tag]}">${tagNames[r.tag]}</span></div>`).join('');
+  document.getElementById('req-surface').innerHTML = html;
+}
+
+// Init first scenario
+loadScenario(0, document.querySelector('.scenario-btn.active'));
+</script>
+</body>
+</html>
